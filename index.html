@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>บัญชีรายรับรายจ่าย</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="vendor/chart.umd.min.js" defer></script>
+    <script src="vendor/jspdf.umd.min.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1>บัญชีส่วนตัว</h1>
+          <p>บันทึกรอบข้อมูลตามที่คุณกำหนด</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="เมนูหลัก">
+        <button class="nav-btn active" data-view="incomeView" type="button">รายรับ</button>
+        <button class="nav-btn" data-view="expenseView" type="button">รายจ่าย</button>
+        <button class="nav-btn" data-view="dashboardView" type="button">แดชบอร์ด</button>
+        <button class="nav-btn" data-view="calendarView" type="button">ปฏิทิน</button>
+      </nav>
+
+      <div class="settings">
+        <button class="outline-btn" id="settingsToggle" type="button" aria-haspopup="true" aria-expanded="false">ตั้งค่า</button>
+        <div class="settings-menu" id="settingsMenu" role="menu" aria-label="เมนูตั้งค่า">
+          <button type="button" id="downloadPdfBtn">ดาวน์โหลด PDF</button>
+          <button type="button" id="openHistoryBtn">ประวัติ PDF</button>
+          <button type="button" id="exportBtn">Export Data</button>
+          <label class="menu-upload" for="importInput">Import Data</label>
+          <input id="importInput" type="file" accept="application/json,.json" />
+          <button type="button" id="resetBtn" class="danger-item">เริ่มรอบใหม่</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-shell">
+      <section class="summary-strip" aria-label="ภาพรวม">
+        <article>
+          <span>เงินตั้งต้น</span>
+          <strong id="startAmountCard">0 บาท</strong>
+        </article>
+        <article>
+          <span>รายรับรวม</span>
+          <strong id="incomeCard">0 บาท</strong>
+        </article>
+        <article>
+          <span>รายจ่ายรวม</span>
+          <strong id="expenseCard">0 บาท</strong>
+        </article>
+        <article>
+          <span>เงินคงเหลือ</span>
+          <strong id="balanceCard">0 บาท</strong>
+        </article>
+      </section>
+
+      <section class="view active" id="incomeView">
+        <div class="section-head">
+          <div>
+            <h2>บันทึกรายรับ</h2>
+            <p>เพิ่มเงินเข้ารอบข้อมูลปัจจุบัน</p>
+          </div>
+        </div>
+        <form class="entry-form" id="incomeForm">
+          <label>
+            <span>จำนวนเงิน</span>
+            <input id="incomeAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required />
+          </label>
+          <label>
+            <span>วันที่</span>
+            <input id="incomeDate" type="date" />
+          </label>
+          <button class="primary-btn" type="submit">บันทึกรายรับ</button>
+        </form>
+      </section>
+
+      <section class="view" id="expenseView">
+        <div class="section-head">
+          <div>
+            <h2>บันทึกรายจ่าย</h2>
+            <p>จัดหมวดหมู่และรายละเอียดค่าใช้จ่าย</p>
+          </div>
+          <button class="outline-btn" id="addCategoryBtn" type="button">เพิ่มหมวดหมู่ใหม่</button>
+        </div>
+        <form class="entry-form grid-form" id="expenseForm">
+          <label>
+            <span>จำนวนเงิน</span>
+            <input id="expenseAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required />
+          </label>
+          <label>
+            <span>หมวดหมู่</span>
+            <select id="expenseCategory" required></select>
+          </label>
+          <label>
+            <span>วันที่</span>
+            <input id="expenseDate" type="date" />
+          </label>
+          <label class="wide-field">
+            <span>รายละเอียด</span>
+            <input id="expenseDetail" type="text" maxlength="120" placeholder="เช่น มื้อกลางวัน, ค่างวด, ซื้อของใช้" />
+          </label>
+          <button class="primary-btn" type="submit">บันทึกรายจ่าย</button>
+        </form>
+      </section>
+
+      <section class="view" id="dashboardView">
+        <div class="section-head">
+          <div>
+            <h2>แดชบอร์ด</h2>
+            <p>สรุปแบบ Real-time สำหรับรอบปัจจุบัน</p>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <section class="panel">
+            <div class="panel-head">
+              <h3>สรุปหมวดหมู่</h3>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>หมวด</th>
+                    <th>จำนวนเงิน</th>
+                    <th>%</th>
+                  </tr>
+                </thead>
+                <tbody id="categorySummaryBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel chart-panel">
+            <div class="panel-head">
+              <h3>สัดส่วนรายจ่าย</h3>
+            </div>
+            <div class="chart-box">
+              <canvas id="expenseChart" aria-label="กราฟรายจ่ายตามหมวด" role="img"></canvas>
+              <p class="empty-chart" id="emptyChart">ยังไม่มีรายจ่ายในรอบนี้</p>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel history-panel">
+          <div class="panel-head history-controls">
+            <h3>รายการย้อนหลัง</h3>
+            <div class="filters">
+              <input id="searchInput" type="search" placeholder="ค้นหาหมวดหมู่หรือรายละเอียด" />
+              <select id="sortSelect">
+                <option value="latest">ล่าสุด</option>
+                <option value="oldest">เก่าสุด</option>
+                <option value="amountDesc">จำนวนเงินมากไปน้อย</option>
+                <option value="amountAsc">จำนวนเงินน้อยไปมาก</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ลำดับ</th>
+                  <th>วันที่สร้างรายการ</th>
+                  <th>ประเภท</th>
+                  <th>จำนวนเงิน</th>
+                  <th>หมวด</th>
+                  <th>รายละเอียด</th>
+                  <th>จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="transactionBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="calendarView">
+        <div class="section-head">
+          <div>
+            <h2>ปฏิทินรายจ่าย</h2>
+            <p>ดูรายการใช้เงินในแต่ละวันของรอบปัจจุบัน</p>
+          </div>
+          <div class="calendar-toolbar">
+            <button class="outline-btn" id="prevMonthBtn" type="button">เดือนก่อน</button>
+            <strong id="calendarMonthLabel"></strong>
+            <button class="outline-btn" id="nextMonthBtn" type="button">เดือนถัดไป</button>
+          </div>
+        </div>
+
+        <div class="calendar-layout">
+          <section class="panel calendar-panel">
+            <div class="calendar-weekdays" aria-hidden="true">
+              <span>อา</span>
+              <span>จ</span>
+              <span>อ</span>
+              <span>พ</span>
+              <span>พฤ</span>
+              <span>ศ</span>
+              <span>ส</span>
+            </div>
+            <div class="calendar-grid" id="calendarGrid"></div>
+          </section>
+
+          <section class="panel day-panel">
+            <div class="panel-head">
+              <div>
+                <h3 id="selectedDayTitle">รายการของวันนี้</h3>
+                <p id="selectedDaySummary"></p>
+              </div>
+            </div>
+            <div id="selectedDayList" class="day-list"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="startDialog" class="modal">
+      <form method="dialog" id="startForm">
+        <h2>เริ่มรอบข้อมูลใหม่</h2>
+        <p>กรอกเงินตั้งต้นก่อนเริ่มบันทึกรายรับและรายจ่าย</p>
+        <label>
+          <span>เงินตั้งต้น</span>
+          <input id="startAmountInput" type="number" min="0" step="0.01" inputmode="decimal" required />
+        </label>
+        <button class="primary-btn" value="confirm" type="submit">เริ่มใช้งาน</button>
+      </form>
+    </dialog>
+
+    <dialog id="editDialog" class="modal">
+      <form method="dialog" id="editForm">
+        <h2>แก้ไขรายการ</h2>
+        <input id="editId" type="hidden" />
+        <label>
+          <span>ประเภท</span>
+          <select id="editType">
+            <option value="income">รายรับ</option>
+            <option value="expense">รายจ่าย</option>
+          </select>
+        </label>
+        <label>
+          <span>จำนวนเงิน</span>
+          <input id="editAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required />
+        </label>
+        <label>
+          <span>วันที่</span>
+          <input id="editDate" type="date" />
+        </label>
+        <label id="editCategoryWrap">
+          <span>หมวดหมู่</span>
+          <select id="editCategory"></select>
+        </label>
+        <label id="editDetailWrap">
+          <span>รายละเอียด</span>
+          <input id="editDetail" type="text" maxlength="120" />
+        </label>
+        <div class="modal-actions">
+          <button class="outline-btn" value="cancel" type="button" data-close="editDialog">ยกเลิก</button>
+          <button class="primary-btn" value="confirm" type="submit">บันทึก</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="categoryDialog" class="modal">
+      <form method="dialog" id="categoryForm">
+        <h2>เพิ่มหมวดหมู่ใหม่</h2>
+        <label>
+          <span>ชื่อหมวดหมู่</span>
+          <input id="newCategoryInput" type="text" maxlength="40" required />
+        </label>
+        <div class="modal-actions">
+          <button class="outline-btn" value="cancel" type="button" data-close="categoryDialog">ยกเลิก</button>
+          <button class="primary-btn" value="confirm" type="submit">เพิ่มหมวดหมู่</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="historyDialog" class="modal wide-modal">
+      <div class="dialog-content">
+        <div class="modal-title-row">
+          <div>
+            <h2>ประวัติ PDF</h2>
+            <p>เก็บ snapshot ของข้อมูลเพื่อสร้าง PDF ซ้ำได้ตลอด</p>
+          </div>
+          <button class="icon-btn" type="button" data-close="historyDialog" aria-label="ปิด">×</button>
+        </div>
+        <div id="reportHistoryList" class="report-list"></div>
+      </div>
+    </dialog>
+
+    <dialog id="reportPreviewDialog" class="modal wide-modal">
+      <div class="dialog-content">
+        <div class="modal-title-row">
+          <div>
+            <h2 id="reportPreviewTitle">สรุปรายงานย้อนหลัง</h2>
+            <p id="reportPreviewMeta"></p>
+          </div>
+          <button class="icon-btn" type="button" data-close="reportPreviewDialog" aria-label="ปิด">×</button>
+        </div>
+        <section class="preview-summary" id="reportPreviewSummary"></section>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>หมวด</th>
+                <th>จำนวนเงิน</th>
+                <th>%</th>
+              </tr>
+            </thead>
+            <tbody id="reportPreviewCategories"></tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ลำดับ</th>
+                <th>ประเภท</th>
+                <th>หมวด</th>
+                <th>รายละเอียด</th>
+                <th>จำนวนเงิน</th>
+              </tr>
+            </thead>
+            <tbody id="reportPreviewTransactions"></tbody>
+          </table>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="confirmResetDialog" class="modal">
+      <form method="dialog" id="confirmResetForm">
+        <h2>คุณแน่ใจหรือไม่ว่าต้องการเริ่มรอบใหม่</h2>
+        <p>รายการ รายรับ รายจ่าย สรุป และกราฟของรอบปัจจุบันจะถูกล้าง</p>
+        <div class="modal-actions">
+          <button class="outline-btn" value="cancel" type="button" data-close="confirmResetDialog">ยกเลิก</button>
+          <button class="primary-btn danger-btn" value="confirm" type="submit">ยืนยัน</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
